@@ -419,3 +419,51 @@ void showRequests()
         cout<<requests[i].id<< " "<<requests[i].hospitalId<< " "<<requests[i].group<< " "<<requests[i].component<< " "<<requests[i].units<< " "<< requests[i].allocated<< " "<<requests[i].status<<endl;
     }
 }
+void allocateBlood()
+{
+    int requestId;
+    cout<<"Enter request ID: ";
+    cin>>requestId;
+    int r=findRequest(requestId);
+    if (r==-1)
+        throw runtime_error("Request not found!");
+    if (requests[r].status=="Cancelled" ||
+        requests[r].status=="Fulfilled")
+        throw runtime_error("Request cannot be allocated!");
+    int required=remainingUnits(
+        requests[r].units,
+        requests[r].allocated
+    );
+    if (required<=0)
+        throw runtime_error("Request already fulfilled!");
+    int available=0;
+    for (int i=0;i<(int)blood.size();i++)
+    {
+        if (blood[i].group==requests[r].group &&blood[i].component==requests[r].component &&blood[i].testingStatus=="Tested" &&blood[i].status=="Available" &&!isExpired(blood[i].expiryDate) &&isCompatible(requests[r].group, blood[i].group))
+        {
+            available += blood[i].quantity;
+        }
+    }
+    if (available < required)
+        throw runtime_error("Not enough available blood!");
+    for (int i = 0; i < (int)blood.size() && required > 0; i++)
+    {
+        if (blood[i].group==requests[r].group && blood[i].component==requests[r].component && blood[i].testingStatus=="Tested" &&blood[i].status=="Available" &&!isExpired(blood[i].expiryDate))
+        {
+            int amount=min(required, blood[i].quantity);
+            blood[i].quantity-=amount;
+            required-=amount;
+            requests[r].allocated+=amount;
+            if (blood[i].quantity==0)
+                blood[i].status="Issued";
+            transactionHistory.push_back(blood[i].id);
+        }
+    }
+    if (requests[r].allocated==requests[r].units)
+        requests[r].status="Fulfilled";
+    else
+        requests[r].status="Partially Allocated";
+    cout<<"Allocation completed!\n";
+    cout<< "Allocated: " <<requests[r].allocated<<endl;
+    cout<<"Total amount: " <<calculateTotal(requests[r].allocated, 100)<<endl;
+}
