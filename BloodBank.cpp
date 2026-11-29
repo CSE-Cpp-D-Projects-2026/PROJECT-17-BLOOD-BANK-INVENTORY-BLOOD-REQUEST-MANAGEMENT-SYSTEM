@@ -467,3 +467,48 @@ void allocateBlood()
     cout<< "Allocated: " <<requests[r].allocated<<endl;
     cout<<"Total amount: " <<calculateTotal(requests[r].allocated, 100)<<endl;
 }
+void searchUnit()
+{
+    int id;
+    cout<<"Enter unit ID: ";
+    cin>>id;
+    int index=findUnit(id);
+    if (index==-1)
+    {
+        cout<< "Unit not found!\n";
+        return;
+    }
+    BloodUnit *ptr=&blood[index];
+    cout<< "ID: "<<ptr->id<<endl;
+    cout<< "Group: "<<ptr->group<<endl;
+    cout<< "Component: "<<ptr->component<<endl;
+    cout<< "Quantity: "<<ptr->quantity<<endl;
+    cout<< "Status: "<<ptr->status<<endl;
+}
+void updateUnit()
+{
+    int id;
+    cout<<"Enter unit ID: ";
+    cin>>id;
+    int index=findUnit(id);
+    if (index==-1)
+        throw runtime_error("Unit not found!");
+    cout<<"Enter new quantity: ";
+    cin>>blood[index].quantity;
+    if (blood[index].quantity < 0)
+        throw runtime_error("Invalid quantity!");
+    cout<<"Unit updated successfully!\n";
+}
+void cancelRequest()
+{
+    int id;
+    cout<<"Enter request ID: ";
+    cin>>id;
+    int index=findRequest(id);
+    if (index==-1)
+        throw runtime_error("Request not found!");
+    if (requests[index].status=="Fulfilled")
+        throw runtime_error("Completed request cannot be cancelled!");
+    requests[index].status="Cancelled";
+    cout<<"Request cancelled successfully!\n";
+}
