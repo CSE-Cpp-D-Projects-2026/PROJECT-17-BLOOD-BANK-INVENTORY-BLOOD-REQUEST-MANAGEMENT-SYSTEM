@@ -6,6 +6,7 @@
 #include<stack>
 #include<string>
 #include <iostream>
+#include<fstream>
 using namespace std;
 struct BloodUnit {
     int id,quantity;
@@ -511,4 +512,181 @@ void cancelRequest()
         throw runtime_error("Completed request cannot be cancelled!");
     requests[index].status="Cancelled";
     cout<<"Request cancelled successfully!\n";
+}
+void stockReport()
+{
+    StockReport report;
+    Report *ptr=&report;
+    ptr->generate();
+    cout<<"\nAvailable unit count: "<<countAvailable(0)<<endl;
+    filterUnits(availableFilter);
+}
+void saveData()
+{
+    ofstream file("blood_data.txt");
+    if (!file)
+        throw runtime_error("Cannot open text file!");
+    file<<blood.size()<<endl;
+    for (int i=0; i<(int)blood.size(); i++)
+    {
+        file<<blood[i].id<<endl;
+        file<<blood[i].group<<endl;
+        file<<blood[i].component<<endl;
+        file<<blood[i].collectionDate<<endl;
+        file<<blood[i].expiryDate<<endl;
+        file<<blood[i].quantity<<endl;
+        file<<blood[i].testingStatus<<endl;
+        file<<blood[i].location<<endl;
+        file<<blood[i].status<<endl;
+    }
+    file<<hospitals.size()<<endl;
+    for (int i=0;i<(int)hospitals.size(); i++)
+    {
+        file<<hospitals[i].id<<endl;
+        file<<hospitals[i].name<<endl;
+        file<<hospitals[i].contact<<endl;
+    }
+    file<<requests.size()<<endl;
+    for (int i = 0; i < (int)requests.size(); i++)
+    {
+        file<<requests[i].id << endl;
+        file<<requests[i].hospitalId << endl;
+        file<<requests[i].group << endl;
+        file<<requests[i].component << endl;
+        file<<requests[i].units << endl;
+        file<<requests[i].allocated << endl;
+        file<<requests[i].urgency << endl;
+        file<<requests[i].requestedDate << endl;
+        file<<requests[i].status << endl;
+    }
+    file.close();
+    cout<<"Text data saved successfully!\n";
+}
+void loadData()
+{
+    ifstream file("blood_data.txt");
+    if (!file)
+        throw runtime_error("Data file not found!");
+}
+void saveBinary()
+{
+    ofstream file("blood_data.bin", ios::binary);
+    if (!file)
+        throw runtime_error("Cannot open binary file!");
+    auto writeInt = [&](int value) {
+        file.write(reinterpret_cast<const char*>(&value), sizeof(value));
+    };
+    auto writeString=[&](const string& value) {
+        size_t length=value.size();
+        file.write(reinterpret_cast<const char*>(&length), sizeof(length));
+        file.write(value.data(), length);
+    };
+    writeInt((int)blood.size());
+    for (const auto& u : blood) {
+        writeInt(u.id);
+        writeString(u.group);
+        writeString(u.component);
+        writeString(u.collectionDate);
+        writeString(u.expiryDate);
+        writeInt(u.quantity);
+        writeString(u.testingStatus);
+        writeString(u.location);
+        writeString(u.status);
+    }
+    writeInt((int)hospitals.size());
+    for (const auto& h : hospitals) {
+        writeInt(h.id);
+        writeString(h.name);
+        writeString(h.contact);
+    }
+    writeInt((int)requests.size());
+    for (const auto& r : requests) {
+        writeInt(r.id);
+        writeInt(r.hospitalId);
+        writeString(r.group);
+        writeString(r.component);
+        writeInt(r.units);
+        writeInt(r.allocated);
+        writeInt(r.urgency);
+        writeString(r.requestedDate);
+        writeString(r.status);
+    }
+    if (!file)
+        throw runtime_error("Failed to save binary data!");
+    cout<<"Binary data saved!\n";
+}
+void loadBinary()
+{
+    ifstream file("blood_data.bin", ios::binary);
+    if (!file)
+        throw runtime_error("Binary file not found!");
+    auto readInt = [&]() {
+        int value;
+        if (!file.read(reinterpret_cast<char*>(&value), sizeof(value)))
+            throw runtime_error("Invalid binary file!");
+        return value;
+    };
+    auto readString = [&]() {
+        size_t length;
+        if (!file.read(reinterpret_cast<char*>(&length), sizeof(length)) ||
+            length>1000000)
+            throw runtime_error("Invalid binary file!");
+        string value(length, '\0');
+        if (length>0 && !file.read(&value[0], length))
+            throw runtime_error("Invalid binary file!");
+        return value;
+    };
+    blood.clear();
+    hospitals.clear();
+    requests.clear();
+    int count=readInt();
+    if (count<0 || count>100000)
+        throw runtime_error("Invalid blood unit count!");
+    for (int i=0;i<count;++i) {
+        BloodUnit u;
+        u.id=readInt();
+        u.group=readString();
+        u.component=readString();
+        u.collectionDate=readString();
+        u.expiryDate=readString();
+        u.quantity=readInt();
+        u.testingStatus=readString();
+        u.location=readString();
+        u.status=readString();
+        blood.push_back(u);
+    }
+    count=readInt();
+    if (count<0 || count>100000)
+        throw runtime_error("Invalid hospital count!");
+    for (int i=0;i<count;++i) {
+        Hospital h;
+        h.id=readInt();
+        h.name=readString();
+        h.contact=readString();
+        hospitals.push_back(h);
+        hospitalNames[h.id] = h.name;
+    }
+    count=readInt();
+    if (count<0 || count>100000)
+        throw runtime_error("Invalid request count!");
+    for (int i=0;i<count; ++i) {
+        BloodRequest r;
+        r.id = readInt();
+        r.hospitalId = readInt();
+        r.group = readString();
+        r.component = readString();
+        r.units = readInt();
+        r.allocated = readInt();
+        r.urgency = readInt();
+        r.requestedDate = readString();
+        r.status = readString();
+        requests.push_back(r);
+    }
+
+    cout<<"Binary data loaded!\n";
+}
+
+void showMenu()
+{
+    cout << "\n===== BLOOD BANK MENU =====\n"<< "1 - Add blood unit\n"<< "2 - Add hospital\n" << "3 - Create blood request\n"  << "4 - Show blood units\n"<< "5 - Show hospitals\n"<< "6 - Show requests\n"<< "7 - Allocate blood\n"<< "8 - Search blood unit\n"<< "9 - Update blood unit\n"<< "10 - Cancel request\n"<< "11 - View stock report\n"<< "12 - Save data\n"<< "13 - Save binary data\n"<< "14 - Load binary data\n"<< "0 - Exit\n";
 }
