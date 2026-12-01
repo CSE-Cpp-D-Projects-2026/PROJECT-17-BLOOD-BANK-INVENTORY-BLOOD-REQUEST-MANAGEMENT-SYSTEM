@@ -690,3 +690,55 @@ void showMenu()
 {
     cout << "\n===== BLOOD BANK MENU =====\n"<< "1 - Add blood unit\n"<< "2 - Add hospital\n" << "3 - Create blood request\n"  << "4 - Show blood units\n"<< "5 - Show hospitals\n"<< "6 - Show requests\n"<< "7 - Allocate blood\n"<< "8 - Search blood unit\n"<< "9 - Update blood unit\n"<< "10 - Cancel request\n"<< "11 - View stock report\n"<< "12 - Save data\n"<< "13 - Save binary data\n"<< "14 - Load binary data\n"<< "0 - Exit\n";
 }
+int main()
+{
+    BloodBank bank;
+    int choice=-1;
+    cout<<" BLOOD BANK INVENTORY MANAGEMENT\n";
+    bank.display();
+    try
+    {
+        loadData();
+    }
+    catch(exception &e)
+    {
+        cout<<"Loading: "<<e.what()<<endl;
+    }
+    do
+    {
+        showMenu();
+        cout<<"\nEnter your choice: ";
+        cin>>choice;
+        try
+        {
+            switch (choice)
+            {
+                case 1: addUnit(); break;
+                case 2: addHospital(); break;
+                case 3: addRequest(); break;
+                case 4: showUnits(); break;
+                case 5: showHospitals(); break;
+                case 6: showRequests(); break;
+                case 7: allocateBlood(); break;
+                case 8: searchUnit(); break;
+                case 9: updateUnit(); break;
+                case 10: cancelRequest(); break;
+                case 11: stockReport(); break;
+                case 12: saveData(); break;
+                case 13: saveBinary(); break;
+                case 14: loadBinary(); break;
+                case 0:
+                    saveData();
+                    cout<<"\nThank you for using Blood Bank System!\n";
+                    break;
+                default:
+                    cout<<"Invalid choice! Try again.\n";
+            }
+        }
+        catch (exception &e)
+        {
+            cout<<"\nError: "<<e.what()<<endl;
+        }
+    } while (choice!=0);
+    return 0;
+}
