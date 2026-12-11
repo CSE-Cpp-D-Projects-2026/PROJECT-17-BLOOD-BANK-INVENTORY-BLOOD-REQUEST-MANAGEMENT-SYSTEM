@@ -7,6 +7,11 @@
 #include<string>
 #include <iostream>
 #include<fstream>
+#include<algorithm>
+#include<ctime>
+#include<cstdio>
+#include<stdexcept>
+#include<limits>
 using namespace std;
 struct BloodUnit {
     int id,quantity;
@@ -340,24 +345,26 @@ void addUnit()
     BloodBank::totalOperations++;
     cout << "Blood unit registered successfully!\n";
         }
- void addHospital() 
- {
+void addHospital()
+{
     Hospital h;
-    cout<<"\nEnter hospital ID: ";
-    cin>>h.id;
-    if(findHospital(h.id)!=-1)
+    cout << "\nEnter hospital ID: ";
+    cin >> h.id;
+    if (findHospital(h.id) != -1)
         throw runtime_error("Duplicate hospital ID!");
-    cout<<"Hospital name: ";
-    cin>>ws;
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    cout << "Hospital name: ";
     getline(cin, h.name);
-    cout<<"Contact: ";
+    if (h.name.empty())
+        throw runtime_error("Hospital name cannot be empty!");
+    cout << "Contact: ";
     getline(cin, h.contact);
-    if (h.name.empty() || h.contact.empty())
-        throw runtime_error("Required field cannot be empty!");
+    if (h.contact.empty())
+        throw runtime_error("Contact cannot be empty!");
     hospitals.push_back(h);
-    hospitalNames[h.id]=h.name;
+    hospitalNames[h.id] = h.name;
     transactionHistory.push_back(h.id);
-    cout<<"Hospital registered successfully!\n";
+    cout << "Hospital registered successfully!\n";
 }
 void addRequest()
 {
@@ -374,6 +381,24 @@ void addRequest()
     cin>>r.group;
     cout<<"Component: ";
     cin>>r.component;
+    bool validGroup = false;
+for (int i = 0; i < 8; i++)
+{
+    if (r.group == BloodGroups[i])
+    {
+        validGroup = true;
+        break;
+    }
+}
+if (!validGroup)
+    throw runtime_error("Invalid blood group!");
+if (r.component != "WholeBlood" &&
+    r.component != "RedCells" &&
+    r.component != "Plasma" &&
+    r.component != "Platelets")
+{
+    throw runtime_error("Invalid component!");
+}
     cout<<"Number of units: ";
     cin>>r.units;
     if (r.units<=0)
@@ -495,9 +520,14 @@ void updateUnit()
     if (index==-1)
         throw runtime_error("Unit not found!");
     cout<<"Enter new quantity: ";
-    cin>>blood[index].quantity;
-    if (blood[index].quantity < 0)
-        throw runtime_error("Invalid quantity!");
+  if (!(cin >> blood[index].quantity))
+{
+    cin.clear();
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    throw runtime_error("Invalid quantity! Enter numbers only.");
+}
+if (blood[index].quantity < 0)
+    throw runtime_error("Invalid quantity!");
     cout<<"Unit updated successfully!\n";
 }
 void cancelRequest()
@@ -508,8 +538,12 @@ void cancelRequest()
     int index=findRequest(id);
     if (index==-1)
         throw runtime_error("Request not found!");
+    if (requests[index].status == "Cancelled")
+    throw runtime_error("Request already cancelled!");
     if (requests[index].status=="Fulfilled")
         throw runtime_error("Completed request cannot be cancelled!");
+    if (requests[index].allocated > 0)
+    throw runtime_error("Allocated request cannot be cancelled!");
     requests[index].status="Cancelled";
     cout<<"Request cancelled successfully!\n";
 }
@@ -567,6 +601,74 @@ void loadData()
     ifstream file("blood_data.txt");
     if (!file)
         throw runtime_error("Data file not found!");
+    blood.clear();
+    hospitals.clear();
+    requests.clear();
+    usedUnitIds.clear();
+    hospitalNames.clear();
+    nextUnitId = 1;
+    nextHospitalId = 1;
+    nextRequestId = 1;
+    int count;
+    if (!(file >> count) || count < 0 || count > 100000)
+        throw runtime_error("Invalid blood unit count!");
+    for (int i = 0; i < count; i++)
+    {
+        BloodUnit u;
+        if (!(file >> u.id >> u.group >> u.component >> u.collectionDate >> u.expiryDate >> u.quantity >> u.testingStatus>> u.location >> u.status))
+            throw runtime_error("Invalid blood unit data!");
+        blood.push_back(u);
+        usedUnitIds.insert(u.id);
+        if (u.id >= nextUnitId)
+            nextUnitId = u.id + 1;
+    }
+    if (!(file >> count) || count < 0 || count > 100000)
+        throw runtime_error("Invalid hospital count!");
+    for (int i = 0; i < count; i++)
+    {
+        Hospital h;
+        if (!(file >> h.id))
+            throw runtime_error("Invalid hospital ID!");
+        file.ignore(numeric_limits<streamsize>::max(), '\n');
+        if (!getline(file, h.name) || !getline(file, h.contact))
+            throw runtime_error("Invalid hospital data!");
+        hospitals.push_back(h);
+        hospitalNames[h.id] = h.name;
+        if (h.id >= nextHospitalId)
+            nextHospitalId = h.id + 1;
+    }
+    if (!(file >> count) || count < 0 || count > 100000)
+        throw runtime_error("Invalid request count!");
+    for (int i = 0; i < count; i++)
+    {
+        BloodRequest r;
+        if (!(file >> r.id >> r.hospitalId>> r.group >> r.component>> r.units >> r.allocated  >> r.urgency >> r.requestedDate>> r.status))
+            throw runtime_error("Invalid request data!");
+        requests.push_back(r);
+        if (r.id >= nextRequestId)
+            nextRequestId = r.id + 1;
+    }
+    while (!waitingRequests.empty())
+        waitingRequests.pop();
+    for (int i = 0; i < (int)requests.size(); i++)
+    {
+        if (requests[i].urgency == 2 &&
+            requests[i].status != "Fulfilled" &&
+            requests[i].status != "Cancelled")
+        {
+            waitingRequests.push(requests[i].id);
+        }
+    }
+    for (int i = 0; i < (int)requests.size(); i++)
+    {
+        if (requests[i].urgency == 1 &&
+            requests[i].status != "Fulfilled" &&
+            requests[i].status != "Cancelled")
+        {
+            waitingRequests.push(requests[i].id);
+        }
+    }
+    cout << "Text data loaded successfully!\n";
 }
 void saveBinary()
 {
@@ -639,6 +741,8 @@ void loadBinary()
     blood.clear();
     hospitals.clear();
     requests.clear();
+    usedUnitIds.clear();
+    hospitalNames.clear();
     int count=readInt();
     if (count<0 || count>100000)
         throw runtime_error("Invalid blood unit count!");
@@ -654,6 +758,9 @@ void loadBinary()
         u.location=readString();
         u.status=readString();
         blood.push_back(u);
+        usedUnitIds.insert(u.id);
+if (u.id >= nextUnitId)
+    nextUnitId = u.id + 1;
     }
     count=readInt();
     if (count<0 || count>100000)
@@ -665,6 +772,8 @@ void loadBinary()
         h.contact=readString();
         hospitals.push_back(h);
         hospitalNames[h.id] = h.name;
+        if (h.id >= nextHospitalId)
+    nextHospitalId = h.id + 1;
     }
     count=readInt();
     if (count<0 || count>100000)
@@ -681,9 +790,51 @@ void loadBinary()
         r.requestedDate = readString();
         r.status = readString();
         requests.push_back(r);
+        if (r.id >= nextRequestId)
+    nextRequestId = r.id + 1;
     }
-
+    while (!waitingRequests.empty())
+    waitingRequests.pop();
+for (int i = 0; i < (int)requests.size(); i++)
+{
+    if (requests[i].urgency == 2 &&
+        requests[i].status != "Fulfilled" &&
+        requests[i].status != "Cancelled")
+    {
+        waitingRequests.push(requests[i].id);
+    }
+}
+for (int i = 0; i < (int)requests.size(); i++)
+{
+    if (requests[i].urgency == 1 &&
+        requests[i].status != "Fulfilled" &&
+        requests[i].status != "Cancelled")
+    {
+        waitingRequests.push(requests[i].id);
+    }
+}
+    while (!waitingRequests.empty())
+    waitingRequests.pop();
+for (int i = 0; i < (int)requests.size(); i++)
+{
+    if (requests[i].urgency == 2 &&
+        requests[i].status != "Fulfilled" &&
+        requests[i].status != "Cancelled")
+    {
+        waitingRequests.push(requests[i].id);
+    }
+}
+for (int i = 0; i < (int)requests.size(); i++)
+{
+    if (requests[i].urgency == 1 &&
+        requests[i].status != "Fulfilled" &&
+        requests[i].status != "Cancelled")
+    {
+        waitingRequests.push(requests[i].id);
+    }
+}
     cout<<"Binary data loaded!\n";
+    
 }
 
 void showMenu()
@@ -708,7 +859,13 @@ int main()
     {
         showMenu();
         cout<<"\nEnter your choice: ";
-        cin>>choice;
+        if (!(cin >> choice))
+{
+    cin.clear();
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    cout << "Invalid input! Enter numbers only.\n";
+    continue;
+}
         try
         {
             switch (choice)
